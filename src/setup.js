@@ -2,6 +2,7 @@
 
 // Run once, and again after a change of CHECK_MINUTES or SUMMARY_HOUR. Makes the sheets (existing ones are kept) and the two timers.
 function setup() {
+  ownerOnly_();
   const ss = SpreadsheetApp.getActive();
   const make = (name, heads, text) => {
     if (ss.getSheetByName(name)) return;
@@ -24,5 +25,6 @@ function setup() {
 
 // A new random key for one client: the same text goes in CLIENTS > monitor_key and in the client's Script Property MONITOR_KEY
 function newKey() {
+  ownerOnly_();
   console.log((Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
 }

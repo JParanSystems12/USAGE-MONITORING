@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <title>JPARAN Monitor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include_('Styles'); ?>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><h1>JPARAN Monitor</h1><p class="muted" id="lastCheck" role="status">Loading...</p></div>
+    <div class="actions"><a class="btn" id="sheetLink" target="_blank" rel="noopener" hidden>Open sheet</a><button class="btn btn-primary" id="refresh" type="button">Refresh</button></div>
+  </header>
+  <div class="banner" id="banner" role="alert" hidden></div>
+
+  <section class="tiles" id="tiles" aria-label="Summary"></section>
+
+  <section class="card">
+    <div class="card-head"><h2>Clients</h2><input id="search" type="search" placeholder="Search name, account, status" aria-label="Search clients"></div>
+    <table class="clients"><thead id="head"></thead><tbody id="rows"></tbody></table>
+    <p class="muted empty" id="empty" hidden></p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Google accounts</h2><span class="muted">Clients of one account share its limits</span></div>
+    <div class="accounts" id="accounts"></div>
+  </section>
+  <p class="muted foot">Request counts are approximate. Prints are counted per calendar day; Google's own limit runs for 24 hours from the first use.</p>
+</main>
+
+<dialog id="detail" aria-labelledby="dName">
+  <div class="d-head"><div><h2 id="dName"></h2><p class="muted" id="dAccount"></p></div><button class="btn" id="dClose" type="button">Close</button></div>
+  <div id="dBody"></div>
+</dialog>
+<div id="tip" class="tip" hidden></div>
+<?!= include_('Scripts'); ?>
+</body>
+</html>

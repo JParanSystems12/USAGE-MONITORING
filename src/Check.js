@@ -1,11 +1,17 @@
 // ===== The 15-minute check: call each client, save the result, email what changed =====
 
 function checkAll() {
+  if (runCheck_()) PropertiesService.getScriptProperties().setProperty('LAST_RUN', String(Date.now()));
+}
+
+// Checks every active client, or only the one with this client_id (Check now on the page). false = another check is still busy.
+function runCheck_(onlyId) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) return; // the previous run is still busy
+  if (!lock.tryLock(1000)) return false;
   try {
     const now = new Date();
-    const clients = readClients_().filter(c => c.active);
+    const all = readClients_().filter(c => c.active), clients = onlyId ? all.filter(c => c.client_id === onlyId) : all;
+    if (onlyId) clients.forEach(c => { c.state.full_day = ''; }); // by hand: rows and sharing too, so a fix shows at once
     const replies = callClients_(clients, now);
     const checked = clients.filter(c => replies[c.client_id]);
     if (checked.length < clients.length) console.warn('Out of time: ' + (clients.length - checked.length) + ' client(s) wait for the next run.');
@@ -18,11 +24,11 @@ function checkAll() {
     // The status is saved first. "alerted" is written only after the email went out, so a failed email is tried again next run.
     const changed = checked.filter(needsEmail_);
     if (changed.length) {
-      sendMail_(alertSubject_(changed), alertBody_(changed, clients));
+      sendMail_(alertSubject_(changed), alertBody_(changed, all));
       changed.forEach(c => { c.alerted = isAlert_(c.status) ? c.status : ''; });
       saveClients_(changed);
     }
-    PropertiesService.getScriptProperties().setProperty('LAST_RUN', String(Date.now()));
+    return true;
   } finally {
     lock.releaseLock();
   }
@@ -92,7 +98,7 @@ function applyReply_(c, reply, daily, events, now) {
     addCounts_(row, c.state, reply.data);
     c.last_ok = c.last_check;
     c.fail_count = 0;
-    newErrors_(c.state, reply.data).forEach(e => event('App error', 'In ' + e.action + ' (' + e.type + ') at ' + e.at));
+    newErrors_(c.state, reply.data).forEach(e => event('App error', 'In ' + e.action + ' (' + e.type + ')'));
     remember_(c.state, reply.data, now);
   } else {
     row.checks_failed++;
@@ -183,7 +189,7 @@ function sendDailySummary() {
   const healthy = clients.filter(c => c.status === 'Healthy').length;
   const last = Number(PropertiesService.getScriptProperties().getProperty('LAST_RUN')) || 0;
   const lines = [healthy + ' of ' + clients.length + ' clients healthy. Last check: ' + (last ? stamp_(new Date(last)) : 'never') + '.'];
-  if (Date.now() - last > 3 * CHECK_MINUTES * 60000) lines.push('THE 15-MINUTE CHECK IS NOT RUNNING. Open Apps Script > Executions to see why.');
+  if (Date.now() - last > STOPPED_AFTER_MS) lines.push('THE 15-MINUTE CHECK IS NOT RUNNING. Open Apps Script > Executions to see why.');
   clients.filter(c => c.status !== 'Healthy').forEach(c => lines.push('- ' + c.name + ': ' + (c.status || 'Not checked') + (c.reason ? ' (' + c.reason + ')' : '')));
   lines.push('', 'Yesterday (' + yesterday + '), request counts are approximate:');
   clients.forEach(c => {

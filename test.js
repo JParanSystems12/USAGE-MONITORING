@@ -4,7 +4,7 @@ let clock = Date.parse('2026-12-26T02:00:00Z'); // 10:00 in Manila
 class FakeDate extends Date { constructor(...a) { if (a.length) super(...a); else super(clock); } static now() { return clock; } }
 const manila = d => new Date(d.getTime() + 8 * 3600e3).toISOString();
 const sheets = {}, props = {}, mails = [], triggers = [];
-let mailFails = false;
+let mailFails = false, active = 'me@x.com', locked = false;
 function fakeSheet() {
   const data = []; let max = 1000;
   const cell = (r, c) => (data[r - 1] || [])[c - 1] ?? '';
@@ -29,16 +29,16 @@ const trigger = fn => { const t = { getHandlerFunction: () => fn }, b = { timeBa
 const ctx = {
   console: { log() {}, warn() {}, error() {} }, Date: FakeDate,
   SpreadsheetApp: { getActive: () => ({ getUrl: () => 'SHEET-URL', getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = fakeSheet()) }) },
-  Session: { getScriptTimeZone: () => 'Asia/Manila', getEffectiveUser: () => ({ getEmail: () => 'me@x.com' }) },
+  Session: { getScriptTimeZone: () => 'Asia/Manila', getEffectiveUser: () => ({ getEmail: () => 'me@x.com' }), getActiveUser: () => ({ getEmail: () => active }) },
   Utilities: { getUuid: () => require('crypto').randomUUID(), formatDate: (d, tz, f) => { const s = manila(d); return f === 'H' ? String(Number(s.slice(11, 13))) : f === 'yyyy-MM-dd' ? s.slice(0, 10) : s.slice(0, 16).replace('T', ' '); } },
-  LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+  LockService: { getScriptLock: () => ({ tryLock: () => !locked, releaseLock() {} }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
   MailApp: { sendEmail: (to, subject, body) => { if (mailFails) throw new Error('mail'); mails.push({ to, subject, body }); } },
   ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1), newTrigger: trigger },
   UrlFetchApp: { fetchAll: list => list.map(fetchOne), fetch: (url, o) => fetchOne({ ...o, url }) }
 };
 vm.createContext(ctx);
-for (const f of ['Config.js', 'Db.js', 'Check.js', 'setup.js']) vm.runInContext(fs.readFileSync(src + '/' + f, 'utf8'), ctx, { filename: f });
+for (const f of ['Config.js', 'Db.js', 'Check.js', 'Code.js', 'setup.js']) vm.runInContext(fs.readFileSync(src + '/' + f, 'utf8'), ctx, { filename: f });
 const get = e => vm.runInContext(e, ctx);
 const check = (label, ok, extra) => { if (!ok) throw new Error('FAILED: ' + label + (extra === undefined ? '' : ' -> ' + JSON.stringify(extra))); };
 
@@ -130,6 +130,29 @@ clock = Date.parse('2026-12-31T23:10:00Z'); mails.length = 0; ctx.sendDailySumma
 check('daily email: warns when the check stopped', mails.length === 1 && /NOT RUNNING/.test(mails[0].body));
 run(); mails.length = 0; ctx.sendDailySummary();
 check('daily email: counts per account', !/NOT RUNNING/.test(mails[0].body) && /PROD-1: 0 prints of 1500 documents a day, Drive 5.0 GB used/.test(mails[0].body), mails[0]);
+
+// ---------- The page ----------
+let p = ctx.getDashboard();
+check('page: clients with counts of today, one box per account, never a key', p.clients.length === 3 && !p.stopped && p.clients.every(c => 'requests' in c.today) && p.accounts[0].limit === 1500 && !/key-/.test(JSON.stringify(p)), p);
+let d = ctx.getClient('A');
+check('page: 30 days, days without a check are empty', d.days.length === 30 && d.days[29].date === '2027-01-01' && d.days[29].counts.checks > 0 && d.days[10].counts === null && d.events.length > 0 && d.events.length <= 20 &&
+  d.events[0].at >= d.events[1].at && d.rows[0].name === 'CUSTOMERS' && !/key-/.test(JSON.stringify(d)), d);
+const lastRun = props.LAST_RUN; calls = []; mails.length = 0; clock += 60e3;
+const now = ctx.checkNow('A');
+check('check now: only that client, in full, and the timer is not marked as run', calls.length === 1 && calls[0].body.full && props.LAST_RUN === lastRun && now.detail.last_check === client('A').last_check && now.dashboard.clients.length === 3);
+locked = true; let busy = ''; try { ctx.checkNow('A'); } catch (e) { busy = e.message; } locked = false;
+check('check now: says when another check is busy', /Another check/.test(busy));
+let gone = ''; try { ctx.getClient('ZZ'); } catch (e) { gone = e.message; } check('page: removed client', /no longer/.test(gone));
+clock += 46 * 60e3; check('page: says when the timer stopped', ctx.getDashboard().stopped === true);
+for (active of ['', 'other@x.com']) for (const f of ['doGet', 'getDashboard', 'getClient', 'checkNow', 'setup', 'newKey']) {
+  let m = ''; try { ctx[f]('A'); } catch (e) { m = e.message; } check(f + ' refuses anyone but the owner', /Only the owner/.test(m), m);
+}
+active = 'me@x.com';
+if (process.env.PAGE_DATA) fs.writeFileSync(process.env.PAGE_DATA, JSON.stringify({ dashboard: ctx.getDashboard(), detail: ctx.getClient('A') })); // for a look at the page
+for (let i = 0; i < 18000; i++) sheets.DAILY.data.splice(1, 0, ['2025-01-01', 'OLD' + (i % 50), ...Array(12).fill(1)]);
+sheets.DAILY.insertRowsAfter(1, 20000);
+check('page: a year of rows does not change today', ctx.getDashboard().clients.find(c => c.id === 'A').today.checks === p.clients.find(c => c.id === 'A').today.checks + 1);
+
 ctx.sheets = sheets; sheets.CLIENTS.data.push(sheets.CLIENTS.data[1].slice()); let dup = ''; try { ctx.checkAll(); } catch (e) { dup = e.message; }
 check('a client_id used twice is refused', /used twice/.test(dup));
-console.log('monitor: checks, counts, status, email, daily summary OK');
+console.log('monitor: checks, counts, status, email, daily summary, page OK');

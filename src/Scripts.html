@@ -1,0 +1,155 @@
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// Text only goes in through textContent: names and reasons come from a sheet
+function el(tag, props, kids) {
+  const n = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => { if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else n.setAttribute(k, v); });
+  [].concat(kids || []).forEach(c => n.appendChild(c));
+  return n;
+}
+const call = (fn, ...args) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...args));
+const num = n => Number(n || 0).toLocaleString('en-US');
+const secs = ms => (ms ? (ms / 1000).toFixed(1) + ' s' : '-');
+const users = u => (u ? u.active + ' of ' + u.limit : '-');
+
+const STATUS = { // order = problems first
+  'Down': ['crit', '✕'], 'Error': ['crit', '!'], 'Warning': ['warn', '⚠'], 'Not checked': ['', '○'], 'Paused': ['', '‖'], 'Healthy': ['good', '✓'] };
+const rank = s => { const i = Object.keys(STATUS).indexOf(s); return i < 0 ? 3 : i; };
+const badge = s => { const x = STATUS[s] || ['', '○']; return el('span', { class: 'badge ' + x[0], text: x[1] + ' ' + s }); };
+
+const COLS = [ // label, value to sort by, text, number column?
+  ['Client', c => c.name.toLowerCase()], ['Status', c => rank(c.status)], ['Requests', c => c.today.requests, c => num(c.today.requests), 1],
+  ['Average', c => c.today.avg_ms, c => secs(c.today.avg_ms), 1], ['Errors', c => c.today.errors, c => num(c.today.errors), 1],
+  ['Prints', c => c.today.prints_ok, c => num(c.today.prints_ok) + (c.today.prints_failed ? ' (' + c.today.prints_failed + ' failed)' : ''), 1],
+  ['Users', c => (c.users ? c.users.active : 0), c => users(c.users), 1], ['Version', c => c.version, c => c.version || '-', 1], ['Last check', c => c.last_check, c => c.last_check.slice(5) || '-', 1]];
+let data = null, sort = { col: 1, down: false }, open = null;
+
+function ago(ms) {
+  const m = Math.round(ms / 60000);
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+}
+
+function show(d) {
+  data = d;
+  $('lastCheck').textContent = d.last_run ? 'Last check: ' + ago(d.now - d.last_run) : 'No check has run yet';
+  $('sheetLink').href = d.sheet_url; $('sheetLink').hidden = false;
+  banner(d.stopped ? (d.last_run ? 'The monitor is not running. The statuses below are old.' : 'The timer has not run yet. Run setup in the Apps Script editor, then wait 15 minutes.') : '');
+  const n = f => d.clients.filter(f).length, sum = k => d.clients.reduce((t, c) => t + c.today[k], 0), bad = n(c => c.status === 'Down' || c.status === 'Error');
+  $('tiles').replaceChildren(...[['Healthy', n(c => c.status === 'Healthy') + ' of ' + d.clients.length], ['Warning', n(c => c.status === 'Warning')], ['Down / Error', bad, bad],
+    ['Requests today', '≈ ' + num(sum('requests'))], ['Errors today', num(sum('errors'))], ['Prints today', num(sum('prints_ok'))]]
+    .map(t => el('div', { class: 'tile' + (t[2] ? ' bad' : '') }, [el('span', { class: 'muted', text: t[0] }), el('b', { text: t[1] })])));
+  $('accounts').replaceChildren(...d.accounts.map(a => el('div', { class: 'account' }, [el('strong', { text: a.name || '(no account)' }), el('dl', {}, [
+    ['Clients', num(a.clients)], ['Prints today', num(a.prints) + (a.limit ? ' of ' + num(a.limit) : '')], ['Drive used', a.storage ? (a.storage / 1e9).toFixed(1) + ' GB' : 'Not available']]
+    .flatMap(x => [el('dt', { text: x[0] }), el('dd', { text: x[1] })]))])));
+  table();
+}
+
+function banner(text) { $('banner').textContent = text; $('banner').hidden = !text; }
+
+function table() {
+  $('head').replaceChildren(el('tr', {}, COLS.map((c, i) => {
+    const b = el('button', { type: 'button', text: c[0] + (sort.col === i ? (sort.down ? ' ↓' : ' ↑') : '') });
+    b.onclick = () => { sort = { col: i, down: sort.col === i ? !sort.down : !!c[3] }; table(); $('head').querySelectorAll('button')[i].focus(); };
+    const th = el('th', { scope: 'col', class: c[3] ? 'num' : '' }, b);
+    if (sort.col === i) th.setAttribute('aria-sort', sort.down ? 'descending' : 'ascending');
+    return th;
+  })));
+  const q = $('search').value.trim().toLowerCase(), key = COLS[sort.col][1], dir = sort.down ? -1 : 1;
+  const list = data.clients.filter(c => (c.name + ' ' + c.account + ' ' + c.status + ' ' + c.reason).toLowerCase().includes(q))
+    .sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -dir : x > y ? dir : 0) || a.name.localeCompare(b.name); });
+  $('rows').replaceChildren(...list.map(c => {
+    const name = el('button', { class: 'name', type: 'button', text: c.name });
+    name.onclick = () => openClient(c);
+    return el('tr', {}, [el('td', { class: 'wide' }, [name, el('span', { class: 'reason', text: c.account })]),
+      el('td', { class: 'wide' }, [badge(c.status)].concat(c.reason ? el('span', { class: 'reason', text: c.reason }) : []))]
+      .concat(COLS.slice(2).map(x => el('td', { class: 'num', 'data-label': x[0], text: x[2](c) }))));
+  }));
+  $('empty').hidden = list.length > 0;
+  $('empty').textContent = data.clients.length ? 'No client matches the search.' : 'No active client yet. Add one row per client in the CLIENTS sheet and tick "active".';
+}
+
+async function refresh() {
+  const b = $('refresh');
+  b.disabled = true; b.textContent = 'Refreshing...';
+  try { show(await call('getDashboard')); } catch (e) {
+    banner('Could not refresh: ' + e.message + (data ? ' The numbers below are from the last refresh.' : ''));
+    if (!data) $('lastCheck').textContent = 'Nothing loaded';
+  }
+  b.disabled = false; b.textContent = 'Refresh';
+}
+
+// ---------- One client ----------
+
+async function openClient(c) {
+  open = c.id;
+  $('dName').textContent = c.name; $('dAccount').textContent = c.account;
+  $('dBody').replaceChildren(el('p', { class: 'muted', role: 'status', text: 'Loading...' }));
+  $('detail').showModal();
+  try { const d = await call('getClient', c.id); if (open === c.id) showClient(d); } catch (e) { if (open === c.id) $('dBody').replaceChildren(el('p', { class: 'msg', role: 'alert', text: e.message })); }
+}
+
+function showClient(d) {
+  const link = (text, href) => el('a', { class: 'btn', href: href, target: '_blank', rel: 'noopener', text: text });
+  const check = el('button', { class: 'btn btn-primary', type: 'button', text: 'Check now' }), msg = el('p', { class: 'msg', role: 'alert', hidden: '' });
+  check.onclick = async () => {
+    check.disabled = true; check.textContent = 'Checking...'; msg.hidden = true;
+    try { const r = await call('checkNow', d.id); show(r.dashboard); if (open === d.id) showClient(r.detail); } catch (e) {
+      msg.textContent = e.message; msg.hidden = false; check.disabled = false; check.textContent = 'Check now';
+    }
+  };
+  const days = d.days.filter(x => x.counts), t = k => days.reduce((n, x) => n + x.counts[k], 0), checks = t('checks');
+  const fact = (k, v) => el('div', {}, [el('span', { text: k }), el('b', { text: v })]);
+  const actions = [check];
+  if (/^https:\/\/script\.google\.com\//.test(d.exec_url)) actions.push(link('Open app', d.exec_url));
+  if (/^[\w-]{20,}$/.test(d.script_id)) actions.push(link('Google executions', 'https://script.google.com/home/projects/' + d.script_id + '/executions'));
+  const list = (head, rows) => el('table', {}, [el('thead', {}, el('tr', {}, head.map((h, i) => el('th', { scope: 'col', class: h[1] ? 'num' : '', text: h[0] })))),
+    el('tbody', {}, rows.map(r => el('tr', {}, r.map((v, i) => el('td', { class: head[i][1] ? 'num' : '', text: v })))))]);
+  const none = text => el('p', { class: 'muted', text: text });
+  $('dBody').replaceChildren(
+    el('div', {}, [badge(d.status), el('span', { class: 'reason', text: (d.reason ? d.reason + '. ' : '') + (d.since ? 'Since ' + d.since : '') })]),
+    el('div', { class: 'facts' }, [fact('Checks passed, 30 days', checks ? ((1 - t('checks_failed') / checks) * 100).toFixed(1) + '%' : '-'), fact('Last good check', d.last_ok || 'Never'),
+      fact('Version', d.version || '-'), fact('Users', users(d.users)), fact('Average print', secs(days.length ? days[days.length - 1].counts.avg_print_ms : 0))]),
+    el('div', { class: 'actions' }, actions), msg,
+    el('h3', { text: 'Last 30 days' }),
+    el('div', { class: 'charts' }, [chart('Requests (approx.)', d.days, 'requests'), chart('Prints', d.days, 'prints_ok'), chart('Errors', d.days, 'errors')]),
+    el('details', {}, [el('summary', { text: 'Show as a table' }), el('div', { class: 'scroll' }, list([['Date'], ['Requests', 1], ['Average', 1], ['Prints', 1], ['Failed prints', 1], ['Errors', 1], ['Failed checks', 1]],
+      days.slice().reverse().map(x => [x.date, num(x.counts.requests), secs(x.counts.avg_ms), num(x.counts.prints_ok), num(x.counts.prints_failed), num(x.counts.errors), x.counts.checks_failed + ' of ' + x.counts.checks])))]),
+    el('h3', { text: 'Recent events' }),
+    d.events.length ? el('div', { class: 'scroll' }, list([['When'], ['What'], ['Detail']], d.events.map(e => [e.at, e.type, e.detail]))) : none('Nothing recorded yet.'),
+    el('h3', { text: 'Sheet rows and sharing' + (d.full_day ? ' (checked ' + d.full_day + ')' : '') }),
+    d.rows.length ? list([['Sheet'], ['Used', 1], ['Room left', 1]], d.rows.map(r => [r.name, num(r.used) + ' of ' + num(r.capacity), num(r.capacity - r.used)])) : none('Not available yet. This part is checked once a day.'),
+    ...d.health.map(h => el('p', { class: 'reason', text: (h.ok ? '✓ ' : '✕ ') + h.label + (h.ok ? '' : ': not OK. See Settings > Developer > Health check in the app.') })));
+  $('detail').scrollTop = 0;
+}
+
+// One measure per chart. A striped day has no data (the client was not checked).
+function chart(title, days, key) {
+  const max = Math.max(1, ...days.map(d => (d.counts ? d.counts[key] : 0))), total = days.reduce((n, d) => n + (d.counts ? d.counts[key] : 0), 0);
+  const plot = el('div', { class: 'plot', role: 'img', 'aria-label': title + ', last 30 days: ' + num(total) + ' in total, ' + num(total ? max : 0) + ' on the busiest day' }, days.map(d => {
+    const v = d.counts ? d.counts[key] : 0, bar = el('i');
+    bar.style.height = v ? Math.max(3, v / max * 100) + '%' : '0';
+    const col = el('div', { class: 'col' + (d.counts ? '' : ' none') }, bar);
+    col.onpointerenter = () => tip(col, d.date + ': ' + (d.counts ? num(v) : 'no data'));
+    col.onpointerleave = () => { $('tip').hidden = true; };
+    return col;
+  }));
+  return el('div', {}, [el('div', { class: 'chart-title' }, [el('b', { text: title }), el('span', { text: 'highest ' + num(total ? max : 0) })]), plot,
+    el('div', { class: 'axis' }, [el('span', { text: days[0].date.slice(5) }), el('span', { text: days[days.length - 1].date.slice(5) })])]);
+}
+
+function tip(at, text) {
+  const t = $('tip'), r = at.getBoundingClientRect();
+  $('detail').appendChild(t); // inside the dialog, or it would sit under it
+  t.textContent = text; t.hidden = false;
+  t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, r.left + r.width / 2 - t.offsetWidth / 2)) + 'px';
+  t.style.top = r.top - t.offsetHeight - 6 + 'px';
+}
+
+$('refresh').onclick = refresh;
+$('search').oninput = () => data && table();
+$('dClose').onclick = () => $('detail').close();
+$('detail').addEventListener('close', () => { open = null; });
+$('detail').addEventListener('click', e => { if (e.target === $('detail')) { const r = $('detail').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('detail').close(); } });
+refresh();
+</script>

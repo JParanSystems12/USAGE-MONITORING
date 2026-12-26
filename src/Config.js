@@ -11,6 +11,7 @@ const EVENT_HEADERS = ['at', 'client_id', 'type', 'detail'];
 
 const ALERT_EMAIL = ''; // '' = the Google account that runs the monitor
 const CHECK_MINUTES = 15;   // 1, 5, 10, 15 or 30; run setup again after a change
+const STOPPED_AFTER_MS = 3 * CHECK_MINUTES * 60000; // no run for this long = the monitor itself has stopped
 const SUMMARY_HOUR = 7;     // daily email between 7 and 8 AM
 const FULL_CHECK_HOUR = 6;  // the slow daily check (sheet rows, sharing, storage) runs at the first check after this hour
 
@@ -26,4 +27,4 @@ const SLOW_MIN_REQUESTS = 10; // fewer requests than this say nothing about spee
 const ROWS_FULL = 0.9;
 
 // New documents a day per owner account (each print makes one). An account not listed shows its prints without a limit.
-const DOC_LIMITS = { 'PROD-1': 1500 };
+const DOC_LIMITS = { 'PROD-1': 1500, 'DEV-GMAIL': 250 };

@@ -1,6 +1,6 @@
 # JPARAN SYSTEMS: Central Usage Monitoring
 
-**Status:** Version 2, revised 2026-12-26 after checking `CRM SYSTEM V1`, `PO-MONITORING` and Google's current documentation. Approved 2026-12-26. Phase 0 done on the DEV copy (results in section 9). Phase 1 written in `CRM SYSTEM V1` (R53, R54). Phase 2 written in this folder (`src/`, check with `node test.js`), pushed to the Google project "JPARAN Monitor"; `setup` not run yet.
+**Status:** Version 2, revised 2026-12-26 after checking `CRM SYSTEM V1`, `PO-MONITORING` and Google's current documentation. Approved 2026-12-26. Phase 0 done on the DEV copy (results in section 9). Phase 1 written in `CRM SYSTEM V1` (R53, R54). Phase 2 written in this folder (`src/`, check with `node test.js`), runs in the Google project "JPARAN Monitor"; the DEV copy is connected and Healthy (2026-12-26). Phase 3 (the page) written and tested locally; to deploy as a web app.
 **Platform:** Google Apps Script + Google Sheets
 **User:** the JPARAN SYSTEMS administrator only
 
@@ -286,7 +286,7 @@ Not tested: a call from Apps Script itself (`UrlFetchApp`), and a client copy on
 | Project | New | Changed |
 |---|---|---|
 | CRM SYSTEM V1 | `src/Monitor.js` | `src/Code.js` (`apiCall`, `run_`), `src/DocTemplates.js` (`renderPdf_`), `src/Config.js`, `src/setup.js`, `test-server.js`, `docs/PRODUCTION.md`, `docs/APP_STATUS.md` |
-| USAGE MONITORING | `src/appsscript.json`, `Config.js`, `Db.js`, `Check.js` (timer, status, email), `setup.js`; in Phase 3: `Code.js` (page data), `Index.html`, `Scripts.html`, `Styles.html`; `test.js` (local only) | none |
+| USAGE MONITORING | `src/appsscript.json`, `Config.js`, `Db.js`, `Check.js` (timer, status, email), `setup.js`; `Code.js` (page data), `Index.html`, `Scripts.html`, `Styles.html`; `test.js` (local only) | none |
 
 ### Tests
 
