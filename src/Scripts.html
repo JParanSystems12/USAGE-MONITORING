@@ -8,7 +8,13 @@ function el(tag, props, kids) {
   [].concat(kids || []).forEach(c => n.appendChild(c));
   return n;
 }
-const call = (fn, ...args) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...args));
+const call = (fn, ...args) => new Promise((ok, no) => {
+  const run = google.script.run.withSuccessHandler(ok).withFailureHandler(no);
+  if (typeof run[fn] === 'function') { run[fn](...args); return; }
+  const seen = [];
+  for (const k in run) if (typeof run[k] === 'function' && !/^with/.test(k)) seen.push(k);
+  no(new Error('Google does not offer "' + fn + '" to this page. It offers: ' + (seen.join(', ') || 'nothing') + '.'));
+});
 const num = n => Number(n || 0).toLocaleString('en-US');
 const secs = ms => (ms ? (ms / 1000).toFixed(1) + ' s' : '-');
 const users = u => (u ? u.active + ' of ' + u.limit : '-');

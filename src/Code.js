@@ -15,8 +15,17 @@ function ownerOnly_() {
   if (!active || active !== Session.getEffectiveUser().getEmail()) throw new Error('Only the owner of the monitor can open this.');
 }
 
-function getDashboard() { ownerOnly_(); return dashboard_(); }
-function getClient(id) { ownerOnly_(); return detail_(String(id)); }
+// Called by the page. Google builds the list of functions a page may call with an older JavaScript reader: after { ...rest },
+// [...list] or { a, b } shorthand it lost the functions that follow (seen here and in the CRM). test.js refuses those forms.
+function getDashboard() {
+  ownerOnly_();
+  return dashboard_();
+}
+
+function getClient(id) {
+  ownerOnly_();
+  return detail_(String(id));
+}
 
 function checkNow(id) {
   ownerOnly_();
@@ -30,7 +39,7 @@ function dashboard_() {
   const list = clients.map(c => Object.assign(publicClient_(c), { today: counts_(rows[c.client_id]) }));
   return {
     now: Date.now(), last_run: last, stopped: Date.now() - last > STOPPED_AFTER_MS, sheet_url: SpreadsheetApp.getActive().getUrl(), clients: list,
-    accounts: [...new Set(clients.map(c => c.account))].map(a => {
+    accounts: unique_(clients.map(c => c.account)).map(a => {
       const of = list.filter(c => c.account === a);
       return { name: a, clients: of.length, prints: of.reduce((n, c) => n + c.today.prints_ok, 0), limit: DOC_LIMITS[a] || 0,
         storage: Math.max(0, ...clients.filter(c => c.account === a).map(c => num_(c.state.storage_used))) };

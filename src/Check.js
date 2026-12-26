@@ -48,15 +48,14 @@ function callClients_(clients, now) {
     return false;
   });
   for (let i = 0; i < ready.length && inTime(); i += GROUP_SIZE) {
-    const group = ready.slice(i, i + GROUP_SIZE), requests = group.map(c => request_(c, now));
+    const group = ready.slice(i, i + GROUP_SIZE), options = group.map(c => request_(c, now));
     try {
-      UrlFetchApp.fetchAll(requests).forEach((r, k) => { out[group[k].client_id] = readReply_(r); });
+      UrlFetchApp.fetchAll(group.map((c, k) => Object.assign({ url: c.exec_url }, options[k]))).forEach((r, k) => { out[group[k].client_id] = readReply_(r); });
     } catch (e) { // one timeout fails the whole group: ask them one by one
       group.forEach((c, k) => {
         if (!inTime()) return;
         try {
-          const { url, ...options } = requests[k];
-          out[c.client_id] = readReply_(UrlFetchApp.fetch(url, options));
+          out[c.client_id] = readReply_(UrlFetchApp.fetch(c.exec_url, options[k]));
         } catch (err) {
           out[c.client_id] = { ok: false, reason: 'No answer (timeout or connection error)' };
         }
@@ -70,7 +69,7 @@ function request_(c, now) {
   // Once a day, and never while the client is failing. The day is noted before the call, so a slow full check is not repeated.
   const full = c.fail_count === 0 && c.state.full_day !== day_(now) && Number(Utilities.formatDate(now, tz_(), 'H')) >= FULL_CHECK_HOUR;
   if (full) c.state.full_day = day_(now);
-  return { url: c.exec_url, method: 'post', contentType: 'application/json', payload: JSON.stringify({ key: c.monitor_key, full: full }),
+  return { method: 'post', contentType: 'application/json', payload: JSON.stringify({ key: c.monitor_key, full: full }),
     muteHttpExceptions: true, timeoutSeconds: full ? FULL_TIMEOUT_S : TIMEOUT_S };
 }
 
@@ -175,7 +174,7 @@ function alertSubject_(changed) {
 function alertBody_(changed, clients) {
   const lines = changed.map(c => (isAlert_(c.status) ? c.status.toUpperCase() + ': ' + c.name + ' (' + c.account + ')\n  ' + c.reason
     : 'RECOVERED: ' + c.name + ' (' + c.account + '), now ' + c.status + (c.reason ? '\n  ' + c.reason : '')) + '\n  Last good check: ' + (c.last_ok || 'never') + '\n  ' + c.exec_url);
-  [...new Set(changed.filter(c => c.status === 'Down').map(c => c.account))].forEach(a => {
+  unique_(changed.filter(c => c.status === 'Down').map(c => c.account)).forEach(a => {
     const all = clients.filter(c => c.account === a);
     if (all.length > 1 && all.every(c => c.status === 'Down')) lines.unshift('All ' + all.length + ' clients of ' + a + ' are down: the account itself, or Google, is the likely cause.');
   });
@@ -197,7 +196,7 @@ function sendDailySummary() {
     lines.push('- ' + c.name + ': ' + r.requests + ' requests, ' + r.prints_ok + ' prints, ' + r.errors + ' errors, ' + r.checks_failed + ' of ' + r.checks + ' checks failed');
   });
   lines.push('');
-  [...new Set(clients.map(c => c.account))].forEach(a => {
+  unique_(clients.map(c => c.account)).forEach(a => {
     const of = clients.filter(c => c.account === a), prints = of.reduce((n, c) => n + ((rows[c.client_id] || {}).prints_ok || 0), 0);
     const storage = Math.max(0, ...of.map(c => num_(c.state.storage_used))); // the same owner account: every client reports the same number
     lines.push(a + ': ' + prints + ' prints' + (DOC_LIMITS[a] ? ' of ' + DOC_LIMITS[a] + ' documents a day' : '') + (storage ? ', Drive ' + (storage / 1e9).toFixed(1) + ' GB used' : ''));

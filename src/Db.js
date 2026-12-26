@@ -4,6 +4,7 @@ function tz_() { return Session.getScriptTimeZone(); }
 function day_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-MM-dd'); }
 function stamp_(d) { return Utilities.formatDate(d, tz_(), 'yyyy-MM-dd HH:mm'); }
 function num_(v) { return Number(v) || 0; }
+function unique_(list) { return Array.from(new Set(list)); }
 
 function sheet_(name) {
   const sh = SpreadsheetApp.getActive().getSheetByName(name);

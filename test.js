@@ -42,6 +42,10 @@ for (const f of ['Config.js', 'Db.js', 'Check.js', 'Code.js', 'setup.js']) vm.ru
 const get = e => vm.runInContext(e, ctx);
 const check = (label, ok, extra) => { if (!ok) throw new Error('FAILED: ' + label + (extra === undefined ? '' : ' -> ' + JSON.stringify(extra))); };
 
+for (const f of fs.readdirSync(src).filter(f => f.endsWith('.js'))) { // see getDashboard in Code.js
+  const t = fs.readFileSync(src + '/' + f, 'utf8').replace(/\/\/.*$/gm, '');
+  check(f + ': no { ...rest }, [...list] or { a, b } shorthand', !/[{[,]\s*\.\.\.\w+\s*[}\]]|\[\s*\.\.\.|\b(const|let|var)\s*\{|[({=:]\s*\{\s*\w+\s*(,\s*\w+\s*)*\}/.test(t));
+}
 ctx.setup(); ctx.setup();
 check('setup: sheets made, two timers even when run twice', Object.keys(sheets).join() === 'CLIENTS,DAILY,EVENTS' && triggers.length === 2);
 const heads = get('CLIENT_INPUT.concat(CLIENT_STATE)'), url = n => 'https://script.google.com/macros/s/' + n + '/exec';
