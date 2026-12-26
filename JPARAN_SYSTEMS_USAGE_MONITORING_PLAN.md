@@ -1,6 +1,6 @@
 # JPARAN SYSTEMS: Central Usage Monitoring
 
-**Status:** Version 2, revised 2026-12-26 after checking `CRM SYSTEM V1`, `PO-MONITORING` and Google's current documentation. Approved 2026-12-26. Phase 0 done on the DEV copy (results in section 9). Phase 1 written in `CRM SYSTEM V1` (R53, R54). Phase 2 written in this folder (`src/`, check with `node test.js`), runs in the Google project "JPARAN Monitor"; the DEV copy is connected and Healthy (2026-12-26). Phase 3 (the page) written and tested locally; to deploy as a web app.
+**Status:** Version 2, revised 2026-12-26 after checking `CRM SYSTEM V1`, `PO-MONITORING` and Google's current documentation. Approved 2026-12-26. Phase 0 done on the DEV copy (results in section 9). Phase 1 written in `CRM SYSTEM V1` (R53, R54). Phase 2 written in this folder (`src/`, check with `node test.js`), runs in the Google project "JPARAN Monitor"; the DEV copy is connected and Healthy (2026-12-26). Phase 3 (the page) deployed and working. Phase 4 started: TestClient, JPRINT and ETRON already run R54; each still needs its key and its row in CLIENTS.
 **Platform:** Google Apps Script + Google Sheets
 **User:** the JPARAN SYSTEMS administrator only
 
