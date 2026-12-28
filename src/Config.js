@@ -10,6 +10,8 @@ const DAILY_HEADERS = ['date', 'client_id', 'checks', 'checks_failed', 'requests
 const EVENT_HEADERS = ['at', 'client_id', 'type', 'detail'];
 
 const ALERT_EMAIL = ''; // '' = the Google account that runs the monitor
+// Emails link to the page, never to the spreadsheet: Gmail shows a Sheets link like an attached file, and that file holds the keys
+const DASHBOARD_URL = 'https://script.google.com/macros/s/AKfycbxrYNrK6onCxIUtNFG9ud8ZePzpCkX3o15uzXSa5veiaUDd-SN42Y-2Id9o3lSo7-Kn2Q/exec';
 const CHECK_MINUTES = 15;   // 1, 5, 10, 15 or 30; run setup again after a change
 const STOPPED_AFTER_MS = 3 * CHECK_MINUTES * 60000; // no run for this long = the monitor itself has stopped
 const SUMMARY_HOUR = 7;     // daily email between 7 and 8 AM

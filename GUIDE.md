@@ -115,6 +115,10 @@ node test.js
 clasp --user prod push
 ```
 
+Kapag `invalid_grant` o `invalid_rapt` ang lumabas, nag-expire ang login. I-run ang `clasp login --user prod`, piliin ang `jonathan@jparan.com`, tapos ulitin ang push.
+
+Kung timer o email lang ang binago, sapat na ang push. Kung may binago sa page, ituloy ito:
+
 Tapos sa Apps Script: **Deploy > Manage deployments > Edit (lapis) > New version > Deploy**. Huwag ang "New deployment", dahil magbabago ang link.
 
 ```powershell

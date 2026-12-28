@@ -33,7 +33,7 @@ const ctx = {
   Utilities: { getUuid: () => require('crypto').randomUUID(), formatDate: (d, tz, f) => { const s = manila(d); return f === 'H' ? String(Number(s.slice(11, 13))) : f === 'yyyy-MM-dd' ? s.slice(0, 10) : s.slice(0, 16).replace('T', ' '); } },
   LockService: { getScriptLock: () => ({ tryLock: () => !locked, releaseLock() {} }) },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
-  MailApp: { sendEmail: (to, subject, body) => { if (mailFails) throw new Error('mail'); mails.push({ to, subject, body }); } },
+  MailApp: { sendEmail: (to, subject, body) => { if (mailFails) throw new Error('mail'); if (/SHEET-URL|key-/.test(body) || !/Dashboard: https/.test(body)) throw new Error('FAILED: email links to the page, never to the sheet or a key'); mails.push({ to, subject, body }); } },
   ScriptApp: { getProjectTriggers: () => triggers.slice(), deleteTrigger: t => triggers.splice(triggers.indexOf(t), 1), newTrigger: trigger },
   UrlFetchApp: { fetchAll: list => list.map(fetchOne), fetch: (url, o) => fetchOne({ ...o, url }) }
 };

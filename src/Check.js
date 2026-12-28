@@ -178,7 +178,7 @@ function alertBody_(changed, clients) {
     const all = clients.filter(c => c.account === a);
     if (all.length > 1 && all.every(c => c.status === 'Down')) lines.unshift('All ' + all.length + ' clients of ' + a + ' are down: the account itself, or Google, is the likely cause.');
   });
-  return lines.join('\n\n') + '\n\n' + SpreadsheetApp.getActive().getUrl();
+  return lines.join('\n\n') + '\n\nDashboard: ' + DASHBOARD_URL;
 }
 
 // Every morning, also when all is well: if this email does not come, the monitor has stopped.
@@ -201,7 +201,7 @@ function sendDailySummary() {
     const storage = Math.max(0, ...of.map(c => num_(c.state.storage_used))); // the same owner account: every client reports the same number
     lines.push(a + ': ' + prints + ' prints' + (DOC_LIMITS[a] ? ' of ' + DOC_LIMITS[a] + ' documents a day' : '') + (storage ? ', Drive ' + (storage / 1e9).toFixed(1) + ' GB used' : ''));
   });
-  sendMail_('[Monitor] Daily: ' + healthy + ' of ' + clients.length + ' healthy', lines.join('\n') + '\n\n' + SpreadsheetApp.getActive().getUrl());
+  sendMail_('[Monitor] Daily: ' + healthy + ' of ' + clients.length + ' healthy', lines.join('\n') + '\n\nDashboard: ' + DASHBOARD_URL);
 }
 
 function sendMail_(subject, body) {
